@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dead by Daylight リアルタイム検索 (高信頼版)</title>
+  <style>
+    :root {
+      --bg-color: #121214;
+      --card-bg: #1e1e24;
+      --accent-color: #ff3e3e;
+      --text-color: #ececec;
+      --text-sub: #a0a0ab;
+      --border-color: #2e2e38;
+      --survivor-color: #2b7fff;
+      --killer-color: #ff3e3e;
+      --addon-color: #e5a93c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .status-bar {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #ffd700;
+      display: inline-block;
+    }
+
+    .status-indicator.online { background-color: #28a745; }
+    .status-indicator.error { background-color: #dc3545; }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 20px;
+    }
+
+    .search-bar {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: #141418;
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .search-bar:focus {
+      border-color: var(--accent-color);
+    }
+
+    .filter-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid var(--border-color);
+      background: #141418;
+      color: var(--text-sub);
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+
+    .btn:hover, .btn.active {
+      background: var(--accent-color);
+      color: #fff;
+      border-color: var(--accent-color);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      gap: 14px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #4e4e5e;
+    }
+
+    .card-icon {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 6px;
+      padding: 4px;
+      flex-shrink: 0;
+      border: 1px solid var(--border-color);
+    }
+
+    .card-content {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: bold;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-survivor { background: rgba(43, 127, 255, 0.2); color: var(--survivor-color); border: 1px solid var(--survivor-color); }
+    .badge-killer { background: rgba(255, 62, 62, 0.2); color: var(--killer-color); border: 1px solid var(--killer-color); }
+    .badge-addon { background: rgba(229, 169, 60, 0.2); color: var(--addon-color); border: 1px solid var(--addon-color); }
+
+    .card-owner {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      margin-bottom: 8px;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: #c4c4ce;
+      line-height: 1.4;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .loading, .no-results {
+      text-align: center;
+      padding: 60px;
+      color: var(--text-sub);
+      grid-column: 1 / -1;
+      font-size: 1.1rem;
+    }
+
+    .retry-btn {
+      margin-top: 12px;
+      padding: 8px 16px;
+      background: var(--accent-color);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Dead by Daylight リアルタイム検索</h1>
+    <div class="status-bar">
+      <span class="status-indicator" id="statusDot"></span>
+      <span id="statusText">最新データを取得中...</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <input type="text" id="searchInput" class="search-bar" placeholder="名称、キャラ名、効果（キーワード）で検索...">
+    <div class="filter-buttons">
+      <button class="btn active" onclick="filterCategory('all', this)">すべて</button>
+      <button class="btn" onclick="filterCategory('survivor-perk', this)">サバイバーパーク</button>
+      <button class="btn" onclick="filterCategory('killer-perk', this)">キラーパーク</button>
+      <button class="btn" onclick="filterCategory('addon', this)">アドオン</button>
+    </div>
+  </div>
+
+  <div class="grid" id="dataGrid">
+    <div class="loading">最新データを取得中...</div>
+  </div>
+</div>
+
+<script>
+  let allItems = [];
+  let currentCategory = 'all';
+
+  // APIエンドポイント候補（メインAPI失敗時に予備へ切り替え）
+  const API_ENDPOINTS = [
+    'https://dbd-api.herokuapp.com/perks',
+    'https://raw.githubusercontent.com/Nate-S/dbd-perks-json/main/perks.json'
+  ];
+
+  async function fetchDbdData() {
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const grid = document.getElementById('dataGrid');
+
+    statusDot.className = 'status-indicator';
+    statusText.innerText = 'データを取得中...';
+
+    let success = false;
+
+    // CORSプロキシまたは代替APIを順番に試行
+    for (const url of API_ENDPOINTS) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
+        
+        const data = await response.json();
+        processPerkData(data);
+        
+        success = true;
+        break;
+      } catch (err) {
+        console.warn(`Endpoint failed: ${url}`, err);
+      }
+    }
+
+    if (success) {
+      statusDot.className = 'status-indicator online';
+      statusText.innerText = `通信成功: 全 ${allItems.length} 件を更新完了`;
+      renderData();
+    } else {
+      // ネットワーク/CORSブロックの場合の処理
+      statusDot.className = 'status-indicator error';
+      statusText.innerText = 'APIとの通信に失敗しました (CORS制限または通信遮断)';
+      grid.innerHTML = `
+        <div class="no-results">
+          <p>⚠️ データの自動取得に失敗しました。</p>
+          <p style="font-size: 0.85rem; margin-top: 8px;">ブラウザのセキュリティ制限(CORS)または通信環境が原因の可能性があります。</p>
+          <button class="retry-btn" onclick="fetchDbdData()">再読み込み</button>
+        </div>
+      `;
+    }
+  }
+
+  function processPerkData(rawPerks) {
+    allItems = [];
+    
+    // 配列かオブジェクトかを判定して標準化
+    const perksList = Array.isArray(rawPerks) ? rawPerks : Object.values(rawPerks);
+
+    perksList.forEach(p => {
+      const role = (p.role || p.side || '').toLowerCase();
+      const isSurvivor = role.includes('survivor') || role === 'survivor';
+      
+      allItems.push({
+        name: p.name || p.perk_name || "名称不明",
+        category: isSurvivor ? "survivor-perk" : "killer-perk",
+        type: isSurvivor ? "サバイバー" : "キラー",
+        owner: p.character_name || p.owner || p.character || "共通パーク",
+        icon: p.icon || p.image || p.icon_url || "https://via.placeholder.com/64?text=Icon",
+        desc: cleanDescription(p.description || p.desc || p.effect || "説明なし")
+      });
+    });
+  }
+
+  // HTMLタグ等を除去して可読性をアップ
+  function cleanDescription(text) {
+    if (!text) return "";
+    return text.replace(/<[^>]*>?/gm, '');
+  }
+
+  function renderData() {
+    const searchInput = document.getElementById('searchInput').value.toLowerCase();
+    const grid = document.getElementById('dataGrid');
+    grid.innerHTML = '';
+
+    const filtered = allItems.filter(item => {
+      const matchCategory = currentCategory === 'all' || item.category === currentCategory;
+      const matchSearch = item.name.toLowerCase().includes(searchInput) ||
+                          item.owner.toLowerCase().includes(searchInput) ||
+                          item.desc.toLowerCase().includes(searchInput);
+      return matchCategory && matchSearch;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="no-results">該当する項目が見つかりませんでした。</div>';
+      return;
+    }
+
+    filtered.forEach(item => {
+      const badgeClass = item.category === 'survivor-perk' ? 'badge-survivor' :
+                         item.category === 'killer-perk' ? 'badge-killer' : 'badge-addon';
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <img class="card-icon" src="${item.icon}" alt="${item.name}" onerror="this.src='https://via.placeholder.com/64?text=No+Img'">
+        <div class="card-content">
+          <div class="card-header">
+            <div class="card-title">${item.name}</div>
+            <span class="badge ${badgeClass}">${item.type}</span>
+          </div>
+          <div class="card-owner">所持: ${item.owner}</div>
+          <div class="card-desc">${item.desc}</div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function filterCategory(category, btnElement) {
+    currentCategory = category;
+    document.querySelectorAll('.filter-buttons .btn').forEach(btn => btn.classList.remove('active'));
+    btnElement.classList.add('active');
+    renderData();
+  }
+
+  document.getElementById('searchInput').addEventListener('input', renderData);
+  window.addEventListener('DOMContentLoaded', fetchDbdData);
+</script>
+
+</body>
+</html>
